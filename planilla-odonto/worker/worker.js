@@ -12,22 +12,31 @@ export default {
       "Access-Control-Allow-Headers": "Content-Type",
       "Vary": "Origin"
     };
+    const json = (obj, status) => new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
     if (req.method === "OPTIONS") return new Response(null, { status: permitido ? 204 : 403, headers: cors });
     if (!permitido || req.method !== "POST") return new Response("No permitido", { status: 403, headers: cors });
+    if (!env.GITHUB_TOKEN) return json({ error: "Falta el secreto GITHUB_TOKEN en el Worker" }, 500);
 
-    // Se reenvía el cuerpo sin leerlo, para no gastar tiempo de CPU (límite gratis: 10 ms)
-    const largo = Number(req.headers.get("Content-Length") || 0);
-    if (largo > 8_000_000) return new Response("Imagen demasiado grande", { status: 413, headers: cors });
+    const body = await req.arrayBuffer();
+    if (body.byteLength > 8_000_000) return json({ error: "Imagen demasiado grande" }, 413);
 
     const r = await fetch("https://models.github.ai/inference/chat/completions", {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + env.GITHUB_TOKEN,
         "Content-Type": "application/json",
-        "Accept": "application/json"
+        "Accept": "application/json",
+        "User-Agent": "planilla-odonto-worker"
       },
-      body: req.body
+      body
     });
-    return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+    const texto = await r.text();
+    try {
+      JSON.parse(texto);
+      return new Response(texto, { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+    } catch (_) {
+      return json({ error: "GitHub Models respondió " + r.status + ": " + texto.slice(0, 200) }, r.status >= 400 ? r.status : 502);
+    }
   }
 };
