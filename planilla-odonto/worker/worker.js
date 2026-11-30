@@ -15,8 +15,9 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: permitido ? 204 : 403, headers: cors });
     if (!permitido || req.method !== "POST") return new Response("No permitido", { status: 403, headers: cors });
 
-    const body = await req.text();
-    if (body.length > 8_000_000) return new Response("Imagen demasiado grande", { status: 413, headers: cors });
+    // Se reenvía el cuerpo sin leerlo, para no gastar tiempo de CPU (límite gratis: 10 ms)
+    const largo = Number(req.headers.get("Content-Length") || 0);
+    if (largo > 8_000_000) return new Response("Imagen demasiado grande", { status: 413, headers: cors });
 
     const r = await fetch("https://models.github.ai/inference/chat/completions", {
       method: "POST",
@@ -25,7 +26,7 @@ export default {
         "Content-Type": "application/json",
         "Accept": "application/json"
       },
-      body
+      body: req.body
     });
     return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
   }
