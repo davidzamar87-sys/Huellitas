@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planilla diaria odontológica</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6fb2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clínico, tranquilo, de uso diario rápido
+   IDEA: la planilla mensual de papel, convertida en una ficha por día
+   PICTURE: la ficha del día con contadores grandes, arriba de todo
+   COLOUR and TYPE: blanco clínico, azul tinta, celeste de apoyo, coral para avisos; Public Sans
+   LAYOUT: una columna; pestañas Día / Mes; el mes es la planilla con totales */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1b2a);--ink:light-dark(#0f2a44,#e8f0f8);--soft:light-dark(#eaf4fb,#17293d);--line:light-dark(#cfe0ee,#2a4058);--acc:light-dark(#1f6fb2,#7cc0f2);--warn:light-dark(#c2410c,#ffa070);--mut:light-dark(#5a6f84,#9fb3c7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 60px}
+h1{font-size:clamp(24px,5vw,32px);line-height:1.1;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.tabs{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:12px;margin-bottom:14px}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;color:var(--ink);font:600 16px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--bg);box-shadow:0 1px 3px #0002}
+.datebar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.datebar input{flex:1;min-height:44px;font:16px inherit;font-family:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.ib{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 18px inherit;font-family:inherit;cursor:pointer}
+.dname{font-weight:600;font-size:15px;color:var(--mut);margin:-4px 0 10px}
+section.card{border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+section.card h2{margin:0;font-size:15px;padding:10px 14px;background:var(--soft)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row label{flex:1;font-size:15px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:44px;height:44px;border:0;border-radius:10px;background:var(--soft);color:var(--acc);font:700 22px inherit;font-family:inherit;cursor:pointer}
+.step input{width:56px;height:44px;text-align:center;font:600 18px inherit;font-family:inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.chk{padding:10px 14px;font-size:14px;border-top:1px solid var(--line)}
+.ok{color:var(--acc)}.bad{color:var(--warn);font-weight:600}
+.status{font-size:13px;color:var(--mut);min-height:20px;margin:6px 0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;font-size:13px;width:max-content}
+th,td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg);z-index:1;max-width:190px;white-space:normal}
+td.tot,th.tot{font-weight:700;background:var(--soft);position:sticky;right:0}
+tr.grp td{background:var(--soft);font-weight:700;text-align:left}
+.we{color:var(--mut)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}
+.sum div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.sum b{display:block;font-size:clamp(22px,6vw,30px);line-height:1.1}
+.sum span{font-size:13px;color:var(--mut)}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.act button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--acc);background:var(--acc);color:var(--bg);font:600 15px inherit;font-family:inherit;cursor:pointer}
+.act button.sec{background:none;color:var(--acc)}
+pre{background:var(--soft);padding:12px;border-radius:10px;font-size:13px;white-space:pre-wrap}
+.tipos{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.tipos button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.tipos button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.aviso{background:var(--soft);border-left:4px solid var(--warn);padding:10px 12px;border-radius:8px;font-size:14px;margin:0 0 12px}
+th.nl,td.nl{background:light-dark(#eef1f4,#1b2c40)}
+th small{display:block;font-size:10px;color:var(--warn);font-weight:700}
+.foto{border:1px dashed var(--acc);border-radius:14px;padding:14px;margin:0 0 14px}
+.foto h2{font-size:16px;margin:0 0 4px}.foto p{margin:0 0 10px;font-size:14px;color:var(--mut)}
+.foto label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:600;cursor:pointer}
+.foto input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.foto .opt{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0 0}
+.foto .opt input{width:20px;height:20px}
+td.new{background:light-dark(#fff1c2,#4a3d12);font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Planilla diaria</h1>
+  <p class="sub">Cargá cada día y a fin de mes tenés los totales de la planilla. S: sábado · D: domingo · FN/FP: feriado nacional/provincial · NL: no laborable.</p>
+  <div class="tabs" role="tablist">
+    <button id="tDia" role="tab" aria-selected="true">Día</button>
+    <button id="tMes" role="tab" aria-selected="false">Mes</button>
+    <button id="tCfg" role="tab" aria-selected="false">Config.</button>
+  </div>
+
+  <div id="vDia">
+    <div class="datebar">
+      <button class="ib" id="prev" aria-label="Día anterior">‹</button>
+      <input type="date" id="fecha">
+      <button class="ib" id="next" aria-label="Día siguiente">›</button>
+    </div>
+    <div class="dname" id="dname"></div>
+    <div class="tipos" id="tipos" role="group" aria-label="Tipo de día"></div>
+    <div class="aviso" id="aviso" hidden></div>
+    <div id="form"></div>
+    <div class="status" id="st"></div>
+    <div class="act"><button class="sec" id="clearDay">Borrar este día</button></div>
+  </div>
+
+  <div id="vCfg" hidden>
+    <section class="foto">
+      <h2>Lectura de fotos (GitHub Models)</h2>
+      <p>Pegá el token de GitHub con permiso “Models: Read-only”. Queda guardado solo en este celular.</p>
+      <div class="datebar"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Token de GitHub"></div>
+      <div class="datebar"><select id="modelo" aria-label="Modelo" style="flex:1;min-height:44px;font:16px inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 8px">
+        <option value="openai/gpt-4.1">GPT-4.1 (recomendado)</option><option value="openai/gpt-4o">GPT-4o</option><option value="openai/gpt-4.1-mini">GPT-4.1 mini (más rápido)</option></select></div>
+      <div class="act"><button id="guardarCfg">Guardar</button></div>
+    </section>
+    <section class="foto">
+      <h2>Respaldo</h2>
+      <p>Los datos viven en este celular. Si se borra el navegador o cambia de teléfono, se pierden sin respaldo.</p>
+      <div class="act"><button id="exportar">Descargar respaldo</button><label class="btn" for="importar" style="background:none;color:var(--acc);border:1px solid var(--acc)">Recuperar respaldo</label></div>
+      <input type="file" id="importar" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px">
+    </section>
+    <div class="status" id="cfgMsg"></div>
+  </div>
+
+  <div id="vMes" hidden>
+    <div class="datebar">
+      <button class="ib" id="mprev" aria-label="Mes anterior">‹</button>
+      <input type="month" id="mes">
+      <button class="ib" id="mnext" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="foto" id="foto" hidden>
+      <h2>¿No cargaste en la app? Subí la foto de la planilla</h2>
+      <p>La IA lee la planilla del mes elegido arriba y te muestra lo que entendió antes de guardarlo.</p>
+      <label class="btn" for="pic">Elegir o sacar foto</label>
+      <input type="file" id="pic" accept="image/*">
+      <div class="status" id="fst"></div>
+      <div id="pv" hidden>
+        <div class="scroll"><table id="ptbl"></table></div>
+        <label class="opt"><input type="checkbox" id="over"> Reemplazar días que ya estaban cargados</label>
+        <div class="act"><button id="apply">Guardar en el mes</button><button class="sec" id="discard">Descartar</button></div>
+      </div>
+    </div>
+    <div class="sum" id="sum"></div>
+    <div class="scroll"><table id="tbl"></table></div>
+    <div class="act">
+      <button id="copy">Copiar totales</button>
+    </div>
+    <pre id="txt" hidden></pre>
+  </div>
+</div>
+<script>
+{
+const GRUPOS=[
+ {t:"9. Prestaciones",f:[["prest","Total de prestaciones finales"]]},
+ {t:"10-1. Pacientes atendidos",f:[["at_de","Demanda espontánea"],["at_tp","Turno programado"],["at_pr","PROSANE"]]},
+ {t:"10-2. Pacientes ausentes",f:[["au_de","Demanda espontánea"],["au_tp","Turno programado"],["au_pr","PROSANE"]]},
+ {t:"11 y 12. Horas y anestubos",f:[["horas","Horas de atención"],["anest","Anestubos"]]},
+ {t:"13. Tipología de los pacientes",f:[["A","A"],["B","B"],["B1","B1"],["C","C"],["ME","ME"],["D","D"],["E","E"],["F","F"],["ECNT","ECNT"],["ECT","ECT"]]}
+];
+const TIPOS=[["hab","Laborable"],["sab","Sábado"],["dom","Domingo"],["fn","Feriado nacional"],["fp","Feriado provincial"],["nl","No laborable"]];
+const ABR={sab:"S",dom:"D",fn:"FN",fp:"FP",nl:"NL"};
+const tipoDe=(m,d,y,mo)=>{const t=(m.days[d]||{}).tipo;if(t)return t;const w=new Date(y,mo,d).getDay();return w===6?"sab":w===0?"dom":"hab"};
+const TIPO=["A","B","B1","C","ME","D","E","F","ECNT","ECT"];
+const ALL=GRUPOS.flatMap(g=>g.f);
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const DIAS=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+let cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate());
+let months={};      // "YYYY-MM" -> {days:{ "d": {campo:n}}}
+
+const saveT={};let writing={};
+
+const mk=d=>d.getFullYear()+"-"+pad(d.getMonth()+1);
+const iso=d=>mk(d)+"-"+pad(d.getDate());
+
+function setStatus(s){$("st").textContent=s}
+
+/* ---- almacenamiento: este dispositivo ---- */
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+async function loadMonth(k){
+  if(months[k])return months[k];
+  let v=null;try{v=JSON.parse(LS.get("odo-"+k)||"null")}catch(e){}
+  months[k]=(v&&v.days)?{days:v.days}:{days:{}};
+  return months[k];
+}
+function queueSave(k){clearTimeout(saveT[k]);saveT[k]=setTimeout(()=>doSave(k),300)}
+function doSave(k){
+  const ok=LS.set("odo-"+k,JSON.stringify({days:months[k].days,updated:new Date().toISOString()}));
+  setStatus(ok?"Guardado en este celular ✓":"No se pudo guardar en este navegador.");
+}
+/* ---- vista Día ---- */
+function buildForm(){
+  $("form").innerHTML=GRUPOS.map(g=>`<section class="card"><h2>${g.t}</h2>${g.f.map(([k,l])=>`
+   <div class="row"><label for="f_${k}">${l}</label><div class="step">
+   <button data-k="${k}" data-d="-1" aria-label="Restar ${l}">−</button>
+   <input id="f_${k}" data-k="${k}" type="number" inputmode="numeric" min="0" step="1">
+   <button data-k="${k}" data-d="1" aria-label="Sumar ${l}">+</button></div></div>`).join("")}
+   ${g.t.startsWith("13")?'<div class="chk" id="chk"></div>':""}</section>`).join("");
+}
+async function showDay(){
+  $("fecha").value=iso(cur);
+  $("dname").textContent=DIAS[cur.getDay()]+" "+cur.getDate();
+  const m=await loadMonth(mk(cur));const d=m.days[cur.getDate()]||{};
+  for(const [k] of ALL){$("f_"+k).value=d[k]??""}
+  drawTipo();check();
+}
+function setVal(k,v){
+  const m=months[mk(cur)];if(!m)return;const dk=cur.getDate();
+  const d=m.days[dk]||(m.days[dk]={});
+  if(v===""||v===null||isNaN(v))delete d[k];else d[k]=Math.max(0,Math.round(v));
+  if(!Object.keys(d).length)delete m.days[dk];
+  check();queueSave(mk(cur));
+}
+function drawTipo(){
+  const m=months[mk(cur)];if(!m)return;
+  const t=tipoDe(m,cur.getDate(),cur.getFullYear(),cur.getMonth());
+  $("tipos").innerHTML=TIPOS.map(([k,l])=>`<button data-t="${k}" aria-pressed="${k===t}">${l}</button>`).join("");
+  const a=$("aviso");
+  if(t==="hab"){a.hidden=true}else{a.hidden=false;a.textContent=TIPOS.find(x=>x[0]===t)[1]+": normalmente no se carga nada. Si hubo atención, cargala igual."}
+}
+$("tipos").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-t]");if(!b)return;
+  const m=months[mk(cur)];if(!m)return;const dk=cur.getDate();
+  const w=cur.getDay();const auto=w===6?"sab":w===0?"dom":"hab";
+  const d=m.days[dk]||(m.days[dk]={});
+  if(b.dataset.t===auto)delete d.tipo;else d.tipo=b.dataset.t;
+  if(!Object.keys(d).length)delete m.days[dk];
+  drawTipo();queueSave(mk(cur));
+});
+function check(){
+  const d=(months[mk(cur)]||{days:{}}).days[cur.getDate()]||{};
+  const at=(d.at_de||0)+(d.at_tp||0)+(d.at_pr||0);
+  const ti=TIPO.reduce((s,k)=>s+(d[k]||0),0);
+  const el=$("chk");if(!el)return;
+  if(!at&&!ti){el.textContent="Atendidos y tipología deberían sumar lo mismo.";el.className="chk";return}
+  if(at===ti){el.textContent=`Tipología ${ti} = atendidos ${at} ✓`;el.className="chk ok"}
+  else{el.textContent=`Tipología suma ${ti} y atendidos ${at}: revisá.`;el.className="chk bad"}
+}
+$("form").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-k]");if(!b)return;
+  const inp=$("f_"+b.dataset.k);const v=Math.max(0,(parseInt(inp.value)||0)+ +b.dataset.d);
+  inp.value=v;setVal(b.dataset.k,v);
+});
+$("form").addEventListener("input",e=>{
+  const i=e.target;if(i.dataset.k)setVal(i.dataset.k,i.value===""?"":parseInt(i.value));
+});
+$("prev").onclick=()=>{cur.setDate(cur.getDate()-1);showDay()};
+$("next").onclick=()=>{cur.setDate(cur.getDate()+1);showDay()};
+$("fecha").onchange=e=>{const p=e.target.value.split("-");if(p.length===3){cur=new Date(+p[0],p[1]-1,+p[2]);showDay()}};
+let armed=false;
+$("clearDay").onclick=()=>{
+  const b=$("clearDay");
+  if(!armed){armed=true;b.textContent="Tocá de nuevo para borrar";setTimeout(()=>{armed=false;b.textContent="Borrar este día"},3000);return}
+  armed=false;b.textContent="Borrar este día";
+  if(!months[mk(cur)])return;
+  delete months[mk(cur)].days[cur.getDate()];queueSave(mk(cur));showDay();
+};
+
+/* ---- vista Mes ---- */
+let mcur=new Date(cur.getFullYear(),cur.getMonth(),1);
+async function showMonth(){
+  $("mes").value=mk(mcur);
+  const m=await loadMonth(mk(mcur));
+  const n=new Date(mcur.getFullYear(),mcur.getMonth()+1,0).getDate();
+  const days=[...Array(n)].map((_,i)=>i+1);
+  const tot=k=>days.reduce((s,d)=>s+((m.days[d]||{})[k]||0),0);
+  const tp=d=>tipoDe(m,d,mcur.getFullYear(),mcur.getMonth());
+  const nl=d=>tp(d)!=="hab"?"nl":"";
+  let h=`<thead><tr><th>Fila</th>${days.map(d=>`<th class="${nl(d)}">${d}${ABR[tp(d)]?`<small>${ABR[tp(d)]}</small>`:""}</th>`).join("")}<th class="tot">Total</th></tr></thead><tbody>`;
+  for(const g of GRUPOS){
+    h+=`<tr class="grp"><td colspan="${n+2}">${g.t}</td></tr>`;
+    for(const [k,l] of g.f){
+      h+=`<tr><td>${l}</td>${days.map(d=>`<td class="${nl(d)}">${(m.days[d]||{})[k]??""}</td>`).join("")}<td class="tot">${tot(k)}</td></tr>`;
+    }
+  }
+  $("tbl").innerHTML=h+"</tbody>";
+  const at=tot("at_de")+tot("at_tp")+tot("at_pr");
+  const dias=days.filter(d=>(m.days[d]||{}).horas>0).length;
+  const hab=days.filter(d=>tp(d)==="hab").length;
+  $("sum").innerHTML=[[tot("prest"),"Prestaciones"],[at,"Atendidos"],[tot("at_pr"),"Total PROSANE (23)"],[tot("anest"),"Anestubos del mes (22)"],[tot("horas"),"Horas de atención"],[dias,"Días con atención"],[hab,"Días laborables"]]
+    .map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join("");
+  $("txt").hidden=true;
+}
+function totalsText(){
+  const m=months[mk(mcur)];const days=Object.keys(m.days);
+  const tot=k=>days.reduce((s,d)=>s+(m.days[d][k]||0),0);
+  const mes=mcur.toLocaleDateString("es-AR",{month:"long",year:"numeric"});
+  const fer=days.filter(d=>m.days[d].tipo&&m.days[d].tipo!=="hab").map(d=>d+" "+ABR[m.days[d].tipo]).join(", ");
+  return "Totales "+mes+(fer?"\nDías no laborables marcados: "+fer:"")+"\n"+GRUPOS.map(g=>g.t+"\n"+g.f.map(([k,l])=>"  "+l+": "+tot(k)).join("\n")).join("\n");
+}
+$("copy").onclick=async()=>{
+  const t=totalsText();$("txt").textContent=t;$("txt").hidden=false;
+  try{await navigator.clipboard.writeText(t);$("copy").textContent="Copiado ✓"}catch(e){$("copy").textContent="Copialo de abajo"}
+  setTimeout(()=>$("copy").textContent="Copiar totales",2500);
+};
+$("mprev").onclick=()=>{mcur.setMonth(mcur.getMonth()-1);showMonth()};
+$("mnext").onclick=()=>{mcur.setMonth(mcur.getMonth()+1);showMonth()};
+$("mes").onchange=e=>{const p=e.target.value.split("-");if(p.length===2){mcur=new Date(+p[0],p[1]-1,1);showMonth()}};
+
+/* ---- leer foto ---- */
+let leido=null;
+const NOMBRES=ALL.map(([k,l])=>k+" = "+l).join("; ");
+function prompt(ym){return `Esta es la foto de una planilla mensual de odontología (mes ${ym}), en papel, quizás rotada o inclinada. Las columnas son los días 1 a 31. Las filas son:
+9. Total de Prestaciones Finales (prest);
+10-1 Pacientes atendidos por día: Demanda espontánea (at_de), Turno programado (at_tp), PROSANE (at_pr);
+10-2 Pacientes ausentes por día: Demanda espontánea (au_de), Turno programado (au_tp), PROSANE (au_pr);
+11. Horas de atención (horas); 12. Total de anestubos por día (anest);
+13. Tipología de los pacientes: A, B, B1, C, ME, D, E, F, ECNT, ECT.
+Las palabras escritas en rojo a lo largo de una columna (SÁBADO, DOMINGO, FERIADO, NACIONAL, PROVINCIAL, NO LABORABLE) marcan el tipo de día: no son números. Un guion o una celda vacía es vacío. Asigná cada número a su fila y su día con cuidado, siguiendo las líneas aunque la foto esté inclinada. Control útil: por día, atendidos (at_de+at_tp+at_pr) suele igualar la suma de la tipología.
+Respondé SOLO con JSON, sin texto alrededor, con esta forma:
+{"days":{"3":{"prest":14,"at_de":4,"horas":6,"E":4}},"tipos":{"1":"dom","9":"fn","2":"fp"},"dudas":["texto corto por cada número dudoso"]}
+En "days" poné solo los campos con número. En "tipos" usá sab, dom, fn (feriado nacional), fp (feriado provincial) o nl (no laborable). Claves de campos: ${NOMBRES}.`}
+async function achicar(file){
+  const img=await createImageBitmap(file);const k=Math.min(1,2200/Math.max(img.width,img.height));
+  const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return await new Promise(r=>c.toBlob(r,"image/jpeg",0.88));
+}
+$("pic").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const ym=mk(mcur);$("pv").hidden=true;$("fst").textContent="Leyendo la planilla… puede tardar un minuto.";
+  try{
+    const blob=await achicar(f);
+    const tok=LS.get("odo-token");if(!tok){$("fst").textContent="Falta el token de GitHub: cargalo en Configuración.";return}
+    const b64=await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=ko;fr.readAsDataURL(blob)});
+    let resp;
+    try{
+      resp=await fetch("https://models.github.ai/inference/chat/completions",{method:"POST",
+        headers:{"Authorization":"Bearer "+tok,"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({model:LS.get("odo-modelo")||"openai/gpt-4.1",temperature:0,messages:[
+          {role:"system",content:"Transcribís planillas manuscritas a JSON con exactitud. Respondés solo JSON."},
+          {role:"user",content:[{type:"text",text:prompt(ym)},{type:"image_url",image_url:{url:b64,detail:"high"}}]}]})});
+    }catch(netErr){throw {message:"el navegador bloqueó la conexión con GitHub Models (CORS o sin internet)"}}
+    if(resp.status===429)throw {message:"se alcanzó el límite gratis de GitHub Models, probá más tarde"};
+    if(resp.status===401||resp.status===403)throw {message:"el token no es válido o no tiene permiso Models: read"};
+    if(!resp.ok)throw {message:"GitHub Models respondió "+resp.status};
+    const r={text:(await resp.json()).choices[0].message.content};
+    const t=r.text||"";const j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+    const days={},keys=new Set(ALL.map(x=>x[0])),tv=new Set(["sab","dom","fn","fp","nl"]);
+    for(const [d,o] of Object.entries(j.days||{})){const n=+d;if(!(n>=1&&n<=31)||!o)continue;
+      for(const [k,v] of Object.entries(o)){if(keys.has(k)&&Number.isFinite(+v)&&+v>=0){(days[n]||(days[n]={}))[k]=Math.round(+v)}}}
+    for(const [d,t2] of Object.entries(j.tipos||{})){const n=+d;if(n>=1&&n<=31&&tv.has(t2))(days[n]||(days[n]={})).tipo=t2}
+    leido={ym,days,dudas:Array.isArray(j.dudas)?j.dudas.map(String).slice(0,12):[]};
+    verLeido();
+  }catch(err){
+    $("fst").textContent=err&&err.message?"No pude leer la planilla: "+err.message+".":"No pude leer la planilla. Probá con una foto más derecha y con buena luz.";
+  }
+});
+function verLeido(){
+  const n=new Date(mcur.getFullYear(),mcur.getMonth()+1,0).getDate();const days=[...Array(n)].map((_,i)=>i+1);
+  const D=leido.days;
+  let h=`<thead><tr><th>Fila</th>${days.map(d=>`<th>${d}${D[d]&&ABR[D[d].tipo]?`<small>${ABR[D[d].tipo]}</small>`:""}</th>`).join("")}<th class="tot">Total</th></tr></thead><tbody>`;
+  for(const [k,l] of ALL){h+=`<tr><td>${l}</td>${days.map(d=>{const v=(D[d]||{})[k];return `<td class="${v!=null?"new":""}">${v??""}</td>`}).join("")}<td class="tot">${days.reduce((s,d)=>s+((D[d]||{})[k]||0),0)}</td></tr>`}
+  $("ptbl").innerHTML=h+"</tbody>";
+  const cnt=Object.keys(D).length;
+  $("fst").textContent=`Leí ${cnt} días. Revisá los números marcados en amarillo contra el papel.`+(leido.dudas.length?" Dudas: "+leido.dudas.join(" · "):"");
+  $("pv").hidden=false;
+}
+$("apply").onclick=async()=>{
+  if(!leido)return;const m=await loadMonth(leido.ym);const over=$("over").checked;let n=0;
+  for(const [d,o] of Object.entries(leido.days)){
+    const cur0=m.days[d];const tieneNum=cur0&&ALL.some(([k])=>cur0[k]!=null);
+    if(tieneNum&&!over)continue;
+    m.days[d]=Object.assign({},over?{}:cur0||{},o);n++;
+  }
+  queueSave(leido.ym);leido=null;$("pv").hidden=true;$("fst").textContent=`Guardé ${n} días. Los podés corregir en la pestaña Día.`;showMonth();
+};
+$("discard").onclick=()=>{leido=null;$("pv").hidden=true;$("fst").textContent=""};
+
+/* ---- pestañas ---- */
+function tab(which){
+  $("tDia").setAttribute("aria-selected",which==="dia");$("tMes").setAttribute("aria-selected",which==="mes");$("tCfg").setAttribute("aria-selected",which==="cfg");
+  $("vDia").hidden=which!=="dia";$("vMes").hidden=which!=="mes";$("vCfg").hidden=which!=="cfg";
+  if(which==="cfg")return;
+  if(which==="mes"){mcur=new Date(cur.getFullYear(),cur.getMonth(),1);showMonth()}else showDay();
+}
+$("tDia").onclick=()=>tab("dia");$("tMes").onclick=()=>tab("mes");$("tCfg").onclick=()=>tab("cfg");
+
+/* ---- configuración y respaldo ---- */
+$("tok").value=LS.get("odo-token")||"";$("modelo").value=LS.get("odo-modelo")||"openai/gpt-4.1";
+$("guardarCfg").onclick=()=>{LS.set("odo-token",$("tok").value.trim());LS.set("odo-modelo",$("modelo").value);$("cfgMsg").textContent="Configuración guardada ✓"};
+function todo(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^odo-\d{4}-\d{2}$/.test(k))out[k.slice(4)]=JSON.parse(localStorage.getItem(k)).days}return out}
+$("exportar").onclick=()=>{
+  const blob=new Blob([JSON.stringify({app:"planilla-odonto",fecha:new Date().toISOString(),meses:todo()},null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="respaldo-planilla-"+iso(new Date())+".json";a.click();
+  $("cfgMsg").textContent="Respaldo descargado. Guardalo en Drive o mandátelo por WhatsApp.";
+};
+$("importar").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const j=JSON.parse(await f.text());let n=0;
+    for(const [ym,days] of Object.entries(j.meses||{})){if(/^\d{4}-\d{2}$/.test(ym)&&days&&typeof days==="object"){LS.set("odo-"+ym,JSON.stringify({days,updated:new Date().toISOString()}));n++}}
+    months={};$("cfgMsg").textContent="Recuperé "+n+" meses del respaldo.";showDay();
+  }catch(err){$("cfgMsg").textContent="Ese archivo no es un respaldo válido."}
+});
+
+/* ---- inicio ---- */
+buildForm();$("foto").hidden=false;showDay();
+setStatus("Los datos se guardan en este celular. Hacé un respaldo cada tanto (Configuración).");
+}
+</script>
+</body>
+</html>
