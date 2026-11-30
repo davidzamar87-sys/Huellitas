@@ -98,8 +98,10 @@ td.new{background:light-dark(#fff1c2,#4a3d12);font-weight:700}
   <div id="vCfg" hidden>
     <section class="foto">
       <h2>Lectura de fotos (GitHub Models)</h2>
-      <p>Pegá el token de GitHub con permiso “Models: Read-only”. Queda guardado solo en este celular.</p>
-      <div class="datebar"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Token de GitHub"></div>
+      <p>URL del intermediario (Cloudflare Worker). Con esto alcanza: el token queda guardado en el intermediario.</p>
+      <div class="datebar"><input id="prox" type="url" autocomplete="off" placeholder="https://….workers.dev" aria-label="URL del intermediario"></div>
+      <details><summary style="font-size:14px;color:var(--mut);margin:6px 0">Sin intermediario (no funciona en todos los navegadores)</summary>
+      <div class="datebar"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Token de GitHub"></div></details>
       <div class="datebar"><select id="modelo" aria-label="Modelo" style="flex:1;min-height:44px;font:16px inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 8px">
         <option value="openai/gpt-4.1">GPT-4.1 (recomendado)</option><option value="openai/gpt-4o">GPT-4o</option><option value="openai/gpt-4.1-mini">GPT-4.1 mini (más rápido)</option></select></div>
       <div class="act"><button id="guardarCfg">Guardar</button></div>
@@ -289,6 +291,8 @@ $("mnext").onclick=()=>{mcur.setMonth(mcur.getMonth()+1);showMonth()};
 $("mes").onchange=e=>{const p=e.target.value.split("-");if(p.length===2){mcur=new Date(+p[0],p[1]-1,1);showMonth()}};
 
 /* ---- leer foto ---- */
+// URL del intermediario (Cloudflare Worker) por defecto; también se puede cargar en Config.
+const PROXY_DEF="";
 let leido=null;
 const NOMBRES=ALL.map(([k,l])=>k+" = "+l).join("; ");
 function prompt(ym){return `Esta es la foto de una planilla mensual de odontología (mes ${ym}), en papel, quizás rotada o inclinada. Las columnas son los días 1 a 31. Las filas son:
@@ -312,18 +316,20 @@ $("pic").addEventListener("change",async e=>{
   const ym=mk(mcur);$("pv").hidden=true;$("fst").textContent="Leyendo la planilla… puede tardar un minuto.";
   try{
     const blob=await achicar(f);
-    const tok=LS.get("odo-token");if(!tok){$("fst").textContent="Falta el token de GitHub: cargalo en Configuración.";return}
+    const prox=LS.get("odo-proxy")||PROXY_DEF;const tok=LS.get("odo-token");
+    if(!prox&&!tok){$("fst").textContent="Falta configurar la lectura de fotos en Config.";return}
     const b64=await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=ko;fr.readAsDataURL(blob)});
     let resp;
     try{
-      resp=await fetch("https://models.github.ai/inference/chat/completions",{method:"POST",
-        headers:{"Authorization":"Bearer "+tok,"Content-Type":"application/json","Accept":"application/json"},
+      const hd={"Content-Type":"application/json"};if(!prox)hd.Authorization="Bearer "+tok;
+      resp=await fetch(prox||"https://models.github.ai/inference/chat/completions",{method:"POST",headers:hd,
         body:JSON.stringify({model:LS.get("odo-modelo")||"openai/gpt-4.1",temperature:0,messages:[
           {role:"system",content:"Transcribís planillas manuscritas a JSON con exactitud. Respondés solo JSON."},
           {role:"user",content:[{type:"text",text:prompt(ym)},{type:"image_url",image_url:{url:b64,detail:"high"}}]}]})});
-    }catch(netErr){throw {message:"el navegador bloqueó la conexión con GitHub Models (CORS o sin internet)"}}
+    }catch(netErr){throw {message:prox?"no hubo respuesta del intermediario (revisá internet o la URL en Config.)":"el navegador bloqueó la conexión con GitHub Models; cargá la URL del intermediario en Config."}}
     if(resp.status===429)throw {message:"se alcanzó el límite gratis de GitHub Models, probá más tarde"};
-    if(resp.status===401||resp.status===403)throw {message:"el token no es válido o no tiene permiso Models: read"};
+    if(resp.status===401)throw {message:"el token de GitHub no es válido o no tiene permiso Models: read"};
+    if(resp.status===403)throw {message:prox?"el intermediario rechazó el pedido (origen no permitido o token sin permiso)":"el token no tiene permiso Models: read"};
     if(!resp.ok)throw {message:"GitHub Models respondió "+resp.status};
     const r={text:(await resp.json()).choices[0].message.content};
     const t=r.text||"";const j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
@@ -368,8 +374,8 @@ function tab(which){
 $("tDia").onclick=()=>tab("dia");$("tMes").onclick=()=>tab("mes");$("tCfg").onclick=()=>tab("cfg");
 
 /* ---- configuración y respaldo ---- */
-$("tok").value=LS.get("odo-token")||"";$("modelo").value=LS.get("odo-modelo")||"openai/gpt-4.1";
-$("guardarCfg").onclick=()=>{LS.set("odo-token",$("tok").value.trim());LS.set("odo-modelo",$("modelo").value);$("cfgMsg").textContent="Configuración guardada ✓"};
+$("tok").value=LS.get("odo-token")||"";$("prox").value=LS.get("odo-proxy")||PROXY_DEF;$("modelo").value=LS.get("odo-modelo")||"openai/gpt-4.1";
+$("guardarCfg").onclick=()=>{LS.set("odo-token",$("tok").value.trim());LS.set("odo-proxy",$("prox").value.trim());LS.set("odo-modelo",$("modelo").value);$("cfgMsg").textContent="Configuración guardada ✓"};
 function todo(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^odo-\d{4}-\d{2}$/.test(k))out[k.slice(4)]=JSON.parse(localStorage.getItem(k)).days}return out}
 $("exportar").onclick=()=>{
   const blob=new Blob([JSON.stringify({app:"planilla-odonto",fecha:new Date().toISOString(),meses:todo()},null,1)],{type:"application/json"});
