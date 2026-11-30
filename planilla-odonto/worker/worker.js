@@ -1,42 +1,14 @@
 // Intermediario para la Planilla odontológica: recibe la foto desde la app
-// y la manda a Google Gemini con la clave guardada como secreto (GEMINI_API_KEY).
-// Devuelve la respuesta con el mismo formato que esperaba la app.
+// y la lee con Workers AI de Cloudflare (gratis, sin claves). Necesita el binding "AI".
 const ORIGEN = "https://davidzamar87-sys.github.io";
+const MODELO = "@cf/google/gemma-4-26b-a4b-it";
 
-async function gemini(env, sistema, partes) {
-  const modelo = env.GEMINI_MODEL || "gemini-flash-latest";
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      systemInstruction: sistema ? { parts: [{ text: sistema }] } : undefined,
-      contents: [{ role: "user", parts: partes }],
-      generationConfig: { temperature: 0, responseMimeType: "application/json" }
-    })
-  });
-  const texto = await r.text();
-  let json = null;
-  try { json = JSON.parse(texto); } catch (_) {}
-  const salida = json && json.candidates && json.candidates[0] && json.candidates[0].content
-    ? (json.candidates[0].content.parts || []).map(p => p.text || "").join("") : null;
-  return { status: r.status, modelo, texto, json, salida };
-}
-
-// Convierte el pedido estilo OpenAI que manda la app al formato de Gemini
-function convertir(payload) {
-  let sistema = "", partes = [];
-  for (const m of payload.messages || []) {
-    if (m.role === "system") { sistema += (typeof m.content === "string" ? m.content : ""); continue; }
-    const items = typeof m.content === "string" ? [{ type: "text", text: m.content }] : (m.content || []);
-    for (const it of items) {
-      if (it.type === "text") partes.push({ text: it.text });
-      if (it.type === "image_url" && it.image_url && it.image_url.url) {
-        const mt = /^data:([^;]+);base64,(.*)$/.exec(it.image_url.url);
-        if (mt) partes.push({ inline_data: { mime_type: mt[1], data: mt[2] } });
-      }
-    }
-  }
-  return { sistema, partes };
+function texto(res) {
+  if (!res) return "";
+  if (typeof res === "string") return res;
+  if (res.response !== undefined) return typeof res.response === "string" ? res.response : JSON.stringify(res.response);
+  if (res.choices && res.choices[0]) return res.choices[0].message.content || "";
+  return JSON.stringify(res);
 }
 
 export default {
@@ -51,24 +23,35 @@ export default {
       "Vary": "Origin"
     };
     const out = (obj, status) => new Response(JSON.stringify(obj, null, 1), { status, headers: { ...cors, "Content-Type": "application/json" } });
+    const modelo = env.MODELO || MODELO;
 
     // Diagnóstico: abrir https://…workers.dev/prueba en el navegador
     if (req.method === "GET" && url.pathname === "/prueba") {
-      if (!env.GEMINI_API_KEY) return out({ error: "Falta el secreto GEMINI_API_KEY" }, 500);
-      const r = await gemini(env, "", [{ text: 'Respondé solo este JSON: {"ok":true}' }]);
-      return out({ modelo: r.modelo, status: r.status, salida: r.salida, detalle: r.salida ? undefined : r.texto.slice(0, 400) }, 200);
+      if (!env.AI) return out({ error: "Falta el binding AI (Workers AI) en el Worker" }, 500);
+      try {
+        const r = await env.AI.run(modelo, { messages: [{ role: "user", content: 'Respondé solo este JSON: {"ok":true}' }], max_tokens: 50 });
+        return out({ modelo, salida: texto(r) }, 200);
+      } catch (e) { return out({ modelo, error: String(e.message || e) }, 200); }
     }
 
     if (req.method === "OPTIONS") return new Response(null, { status: permitido ? 204 : 403, headers: cors });
     if (!permitido || req.method !== "POST") return new Response("No permitido", { status: 403, headers: cors });
-    if (!env.GEMINI_API_KEY) return out({ error: "Falta el secreto GEMINI_API_KEY en el Worker" }, 500);
+    if (!env.AI) return out({ error: "Falta el binding AI (Workers AI) en el Worker" }, 500);
 
     let payload;
     try { payload = await req.json(); } catch (_) { return out({ error: "Pedido inválido" }, 400); }
-    const { sistema, partes } = convertir(payload);
-    const r = await gemini(env, sistema, partes);
-    if (r.salida !== null && r.status === 200) return out({ choices: [{ message: { content: r.salida } }] }, 200);
-    const msg = (r.json && r.json.error && r.json.error.message) || r.texto.slice(0, 200);
-    return out({ error: "Gemini respondió " + r.status + ": " + msg }, r.status >= 400 ? r.status : 502);
+
+    try {
+      const r = await env.AI.run(modelo, {
+        messages: payload.messages,
+        max_tokens: 4000,
+        temperature: 0
+      });
+      return out({ choices: [{ message: { content: texto(r) } }] }, 200);
+    } catch (e) {
+      const m = String(e.message || e);
+      const limite = /limit|quota|neuron|429/i.test(m);
+      return out({ error: (limite ? "Se alcanzó el límite gratis diario de Workers AI. " : "Workers AI: ") + m.slice(0, 200) }, limite ? 429 : 502);
+    }
   }
 };
