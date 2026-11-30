@@ -327,13 +327,13 @@ $("pic").addEventListener("change",async e=>{
           {role:"system",content:"Transcribís planillas manuscritas a JSON con exactitud. Respondés solo JSON."},
           {role:"user",content:[{type:"text",text:prompt(ym)},{type:"image_url",image_url:{url:b64,detail:"high"}}]}]})});
     }catch(netErr){throw {message:prox?"no hubo respuesta del intermediario (revisá internet o la URL en Config.)":"el navegador bloqueó la conexión con GitHub Models; cargá la URL del intermediario en Config."}}
-    if(resp.status===429)throw {message:"se alcanzó el límite gratis de GitHub Models, probá más tarde"};
+    if(resp.status===429)throw {message:"se alcanzó el límite gratis de la IA, probá en un rato"};
     if(resp.status===401)throw {message:"el token de GitHub no es válido o no tiene permiso Models: read"};
     if(resp.status===403)throw {message:prox?"el intermediario rechazó el pedido (origen no permitido o token sin permiso)":"el token no tiene permiso Models: read"};
     if(!resp.ok){let m="GitHub Models respondió "+resp.status;try{const e=await resp.json();if(e.error)m=String(e.error.message||e.error).slice(0,200)}catch(_){}throw {message:m}}
     const raw=await resp.text();let jr;
     try{jr=JSON.parse(raw)}catch(_){throw {message:"el intermediario respondió algo que no es de GitHub Models («"+raw.slice(0,40)+"»). ¿Tiene pegado el código nuevo y está publicado (Deploy)?"}}
-    if(!jr.choices){throw {message:jr.error?String(jr.error.message||jr.error).slice(0,200):"GitHub Models no devolvió respuesta: "+JSON.stringify(jr).slice(0,120)}}
+    if(!jr.choices){throw {message:jr.error?String(jr.error.message||jr.error).slice(0,200):"La IA no devolvió respuesta: "+JSON.stringify(jr).slice(0,120)}}
     const r={text:jr.choices[0].message.content||""};
     const t=r.text||"";const j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
     const days={},keys=new Set(ALL.map(x=>x[0])),tv=new Set(["sab","dom","fn","fp","nl"]);

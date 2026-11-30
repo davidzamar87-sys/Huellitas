@@ -1,35 +1,42 @@
 // Intermediario para la Planilla odontológica: recibe la foto desde la app
-// y la manda a GitHub Models con el token guardado como secreto (GITHUB_TOKEN).
+// y la manda a Google Gemini con la clave guardada como secreto (GEMINI_API_KEY).
+// Devuelve la respuesta con el mismo formato que esperaba la app.
 const ORIGEN = "https://davidzamar87-sys.github.io";
-const API = "https://models.github.ai/inference/chat/completions";
 
-// POST que sigue redirecciones sin convertirse en GET (así no se pierde la imagen)
-async function postGitHub(payload, token, extra = {}) {
-  let url = API, pasos = [];
-  const body = JSON.stringify(payload);
-  for (let i = 0; i < 4; i++) {
-    const r = await fetch(url, {
-      method: "POST",
-      redirect: "manual",
-      headers: {
-        "Authorization": "Bearer " + token,
-        "Content-Type": "application/json",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "planilla-odonto-worker",
-        ...extra
-      },
-      body
-    });
-    const loc = r.headers.get("Location");
-    pasos.push({ url, status: r.status, location: loc });
-    if (r.status >= 300 && r.status < 400 && loc) { url = new URL(loc, url).toString(); continue; }
-    const texto = await r.text();
-    let json = null;
-    try { json = JSON.parse(texto); } catch (_) {}
-    return { status: r.status, tipo: r.headers.get("content-type"), texto, json, pasos };
+async function gemini(env, sistema, partes) {
+  const modelo = env.GEMINI_MODEL || "gemini-flash-latest";
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: sistema ? { parts: [{ text: sistema }] } : undefined,
+      contents: [{ role: "user", parts: partes }],
+      generationConfig: { temperature: 0, responseMimeType: "application/json" }
+    })
+  });
+  const texto = await r.text();
+  let json = null;
+  try { json = JSON.parse(texto); } catch (_) {}
+  const salida = json && json.candidates && json.candidates[0] && json.candidates[0].content
+    ? (json.candidates[0].content.parts || []).map(p => p.text || "").join("") : null;
+  return { status: r.status, modelo, texto, json, salida };
+}
+
+// Convierte el pedido estilo OpenAI que manda la app al formato de Gemini
+function convertir(payload) {
+  let sistema = "", partes = [];
+  for (const m of payload.messages || []) {
+    if (m.role === "system") { sistema += (typeof m.content === "string" ? m.content : ""); continue; }
+    const items = typeof m.content === "string" ? [{ type: "text", text: m.content }] : (m.content || []);
+    for (const it of items) {
+      if (it.type === "text") partes.push({ text: it.text });
+      if (it.type === "image_url" && it.image_url && it.image_url.url) {
+        const mt = /^data:([^;]+);base64,(.*)$/.exec(it.image_url.url);
+        if (mt) partes.push({ inline_data: { mime_type: mt[1], data: mt[2] } });
+      }
+    }
   }
-  return { status: 508, tipo: "", texto: "Demasiadas redirecciones", json: null, pasos };
+  return { sistema, partes };
 }
 
 export default {
@@ -47,25 +54,21 @@ export default {
 
     // Diagnóstico: abrir https://…workers.dev/prueba en el navegador
     if (req.method === "GET" && url.pathname === "/prueba") {
-      if (!env.GITHUB_TOKEN) return out({ error: "Falta el secreto GITHUB_TOKEN" }, 500);
-      const t = env.GITHUB_TOKEN;
-      const r = await postGitHub({ model: "openai/gpt-4.1-mini", messages: [{ role: "user", content: "Respondé solo: ok" }] }, t);
-      return out({
-        token: t.slice(0, 11) + "… (" + t.length + " caracteres)",
-        status: r.status, tipo: r.tipo, pasos: r.pasos, respuesta: r.texto.slice(0, 400)
-      }, 200);
+      if (!env.GEMINI_API_KEY) return out({ error: "Falta el secreto GEMINI_API_KEY" }, 500);
+      const r = await gemini(env, "", [{ text: 'Respondé solo este JSON: {"ok":true}' }]);
+      return out({ modelo: r.modelo, status: r.status, salida: r.salida, detalle: r.salida ? undefined : r.texto.slice(0, 400) }, 200);
     }
 
     if (req.method === "OPTIONS") return new Response(null, { status: permitido ? 204 : 403, headers: cors });
     if (!permitido || req.method !== "POST") return new Response("No permitido", { status: 403, headers: cors });
-    if (!env.GITHUB_TOKEN) return out({ error: "Falta el secreto GITHUB_TOKEN en el Worker" }, 500);
+    if (!env.GEMINI_API_KEY) return out({ error: "Falta el secreto GEMINI_API_KEY en el Worker" }, 500);
 
     let payload;
     try { payload = await req.json(); } catch (_) { return out({ error: "Pedido inválido" }, 400); }
-
-    const r = await postGitHub(payload, env.GITHUB_TOKEN);
-    if (r.json && r.json.choices) return out(r.json, 200);
-    const msg = (r.json && r.json.error && (r.json.error.message || r.json.error)) || r.texto.slice(0, 200);
-    return out({ error: "GitHub Models respondió " + r.status + ": " + msg }, r.status >= 400 ? r.status : 502);
+    const { sistema, partes } = convertir(payload);
+    const r = await gemini(env, sistema, partes);
+    if (r.salida !== null && r.status === 200) return out({ choices: [{ message: { content: r.salida } }] }, 200);
+    const msg = (r.json && r.json.error && r.json.error.message) || r.texto.slice(0, 200);
+    return out({ error: "Gemini respondió " + r.status + ": " + msg }, r.status >= 400 ? r.status : 502);
   }
 };
