@@ -292,7 +292,7 @@ $("mes").onchange=e=>{const p=e.target.value.split("-");if(p.length===2){mcur=ne
 
 /* ---- leer foto ---- */
 // URL del intermediario (Cloudflare Worker) por defecto; también se puede cargar en Config.
-const PROXY_DEF="";
+const PROXY_DEF="https://planilla-odonto.david-zamar87.workers.dev";
 let leido=null;
 const NOMBRES=ALL.map(([k,l])=>k+" = "+l).join("; ");
 function prompt(ym){return `Esta es la foto de una planilla mensual de odontología (mes ${ym}), en papel, quizás rotada o inclinada. Las columnas son los días 1 a 31. Las filas son:
