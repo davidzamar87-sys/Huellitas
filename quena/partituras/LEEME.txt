@@ -1,3 +1,0 @@
-Subí acá los PDF o fotos de partituras.
-El workflow "Convertir partituras (quena)" las pasa a MusicXML en ../convertidas/.
-El repo es público: subí solo material propio o de dominio público.
